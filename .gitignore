@@ -1,0 +1,8 @@
+.pio/
+__pycache__/
+gateway/config.py
+gateway/model.joblib
+gateway/logs/
+gateway/shots/
+*.pyc
+**/include/secrets.h
