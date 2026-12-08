@@ -7,3 +7,5 @@ gateway/shots/
 *.pyc
 **/include/secrets.h
 *.zip
+data/
+CLAUDE.md
