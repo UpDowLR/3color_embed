@@ -167,8 +167,8 @@ void netTask(void *) {
         bool ok = false;
         for (uint8_t t = 0; t < 3 && !ok; t++) {
           char b[160];
-          snprintf(b, sizeof b, "{\"n\":\"A\",\"seq\":%lu,\"a\":%.1f,\"b\":0,\"c\":0,\"p\":%u,\"cal\":%u,\"rtt\":%u,\"try\":%u}",
-                   (unsigned long)r.seq, r.grams, r.present, (unsigned)(factor != 0), lastRtt, t);
+          snprintf(b, sizeof b, "{\"n\":\"A\",\"seq\":%lu,\"a\":%.1f,\"b\":0,\"c\":0,\"p\":%u,\"s\":%u,\"cal\":%u,\"rtt\":%u,\"try\":%u}",
+                   (unsigned long)r.seq, r.grams, r.present, (unsigned)stopped, (unsigned)(factor != 0), lastRtt, t);
           uint32_t t0 = millis();
           mqtt.publish("fg/node/A", b);
           while (millis() - t0 < 300) {

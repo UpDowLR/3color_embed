@@ -124,6 +124,7 @@ class NodeStat:
         self.last_rx = 0
         self.d = {}
         self.alerted = False
+        self.rebooted = False
 
     def add(self, d):
         s = d["seq"]
@@ -131,6 +132,7 @@ class NodeStat:
             if s <= self.last_seq:
                 if s < self.last_seq - 50:        # node รีบูต seq เริ่มใหม่
                     self.last_seq = None
+                    self.rebooted = True
                 else:
                     self.dup += 1
                     return False
@@ -175,7 +177,8 @@ def main():
     counts = {"raw": 0, "semi": 0, "ripe": 0, "check": 0}
     bins = {"semi": 0.0, "ripe": 0.0}
     bin_alerted = {"semi": False, "ripe": False}
-    weights = deque(maxlen=3)
+    stable_n = getattr(config, "STABLE_N", 5)          # น้ำหนักต้องนิ่งกี่ค่าติดกัน (~0.5 s/ค่า) ก่อนถ่ายภาพ
+    weights = deque(maxlen=stable_n)
     graded = False
     stopped = False
     t_detect = None
@@ -220,11 +223,24 @@ def main():
         elif label == "ripe":
             discord(f"🥭 มะม่วงสุกพร้อมขาย {g:.0f} g ({'AI' if how == 'rf' else 'เซนเซอร์สี'})")
 
+    def set_stopped(v, why):
+        nonlocal stopped
+        if v != stopped:
+            stopped = v
+            print("ปุ่มหยุด:", "หยุด" if v else "ทำงานต่อ", f"({why})")
+            discord("🛑 กดปุ่มหยุดฉุกเฉิน เข็มหยุดทำงาน" if v else "▶️ ปลดปุ่มหยุด ระบบทำงานต่อ")
+
     def on_node(d):
         nonlocal graded, t_detect
         n = d["n"]
         if n not in nodes or not nodes[n].add(d):
             return
+        if n == "A":
+            if "s" in d:                                  # firmware ใหม่ส่งสถานะปุ่มหยุดมาทุกแพ็กเก็ต
+                set_stopped(bool(d["s"]), "สถานะจาก Node A")
+            elif nodes["A"].rebooted:                     # firmware เก่า: Node A รีบูต = ปุ่มหยุดถูกล้าง
+                set_stopped(False, "Node A รีบูต")
+            nodes["A"].rebooted = False
         log_row("packets", [round(time.time(), 3), n, d["seq"], d.get("a", 0), d.get("b", 0), d.get("p", 0), d.get("rtt", 0), d.get("try", 0), int(n in sim)],
                 ["t", "node", "seq", "a", "b", "present", "espnow_rtt_ms", "retries", "simulated"])
         if (n == "A" and config.BINS_ON_NODE_A) or (n == "B" and n not in sim):
@@ -243,12 +259,10 @@ def main():
             if t_detect is None:
                 t_detect = time.time()
             weights.append(g)
-            if not graded and not stopped and len(weights) == 3 and max(weights) - min(weights) < 5:
+            if not graded and not stopped and len(weights) == stable_n and max(weights) - min(weights) < 5:
                 grade(g)
         elif g < config.MIN_GRAMS:                    # รีเซ็ตด้วยน้ำหนักอย่างเดียว (KY-032 bypass)
-            if graded:
-                send(f"S {config.ANGLE['rest']}")
-            graded, t_detect = False, None
+            graded, t_detect = False, None                # ธง SG90 360 ไม่ต้องกลับจุดพัก (ส่ง rest 170 = ส่ายซ้ำ)
             weights.clear()
 
     def summary():
@@ -273,9 +287,7 @@ def main():
                 if "n" in d:
                     on_node(d)
                 elif d.get("evt") in ("stop", "resume"):
-                    stopped = d["evt"] == "stop"
-                    print("ปุ่มหยุด:", "หยุด" if stopped else "ทำงานต่อ")
-                    discord("🛑 กดปุ่มหยุดฉุกเฉิน เข็มหยุดทำงาน" if stopped else "▶️ ปลดปุ่มหยุด ระบบทำงานต่อ")
+                    set_stopped(d["evt"] == "stop", "event")
                 elif d.get("evt") == "timeout":
                     print("Node A timeout: servo parked (M7)")
             now = time.time()

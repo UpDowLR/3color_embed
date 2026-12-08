@@ -19,6 +19,7 @@ BIN_EMPTY_CM = 20.0     # ระยะจากเซนเซอร์ถึง
 BIN_FULL_CM = 6.0       # ระยะตอนผลไม้เต็มถัง
 BIN_ALERT_PCT = 90      # เต็มเกินนี้ -> Discord
 MIN_GRAMS = 50          # น้อยกว่านี้ถือว่าแท่นว่าง
+STABLE_N = 5            # น้ำหนักต้องนิ่ง (ต่างกัน < 5 g) กี่ค่าติดกันก่อนถ่ายภาพ ~0.5 s/ค่า กันภาพติดมือ
 MIN_CONF = 0.60         # RF มั่นใจต่ำกว่านี้ -> ใช้สีจาก TCS34725 ตัดสิน -> ยังไม่ชัด = รอคนตรวจ + Discord
 BINS_ON_NODE_A = False  # HC-SR04 อยู่ที่ Node B
 REAL_NODE_B = True      # Node B ตัวจริง (WiFi/MQTT)
