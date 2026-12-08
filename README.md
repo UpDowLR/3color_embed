@@ -26,6 +26,16 @@ Node B (ESP32 #2: HC-SR04 x2 เหนือถัง) ────────�
 
 รวม 5 ชนิด: node ละ ≥2 (Node A 2, gateway 2) + Node B อีก 1
 
+### การต่อขา (ESP32)
+| บอร์ด | อุปกรณ์ | ขา |
+|---|---|---|
+| Node A | HX711 | DT → GPIO25, SCK → GPIO26 |
+| Node A | KY-032 IR (interrupt) | OUT → GPIO23 |
+| Node A | SG90 360° servo | สัญญาณ → GPIO18 (ไฟเลี้ยงจาก VIN) |
+| Node A | KY-004 ปุ่มหยุด | S → GPIO19 (INPUT_PULLUP) |
+| Node B | HC-SR04 #1 | TRIG → GPIO25, ECHO → แบ่งแรงดัน → GPIO34 |
+| Node B | HC-SR04 #2 | TRIG → GPIO26, ECHO → แบ่งแรงดัน → GPIO35 |
+
 ## Topic MQTT (LAN broker บน Pi)
 | topic | ทิศทาง | เนื้อหา |
 |---|---|---|
