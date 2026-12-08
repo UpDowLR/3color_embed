@@ -8,7 +8,7 @@
   2. มะม่วงวางนิ่ง (KY-032 เห็น + น้ำหนักนิ่ง) -> ถ่ายภาพ + อ่าน TCS34725 -> Random Forest
   3. สั่ง Node A หมุนเข็มชี้ถัง (fg/cmd/A)  AI ไม่มั่นใจ -> ใช้สีจาก TCS34725 -> ยังไม่ชัด = เข็มชี้ "รอคนตรวจ" + Discord
      แจ้ง Discord ด้วยเมื่อ: เจอลูกงอม, ถังเต็ม, node เงียบ, bridge หลุด, กดปุ่มหยุด, เน็ตกลับมาหลังหลุด
-  4. ส่ง NETPIE ผ่าน MQTT over TLS พอร์ต 1884 (E5), เน็ตหลุด -> เก็บลง queue.jsonl แล้วส่งตามทีหลัง (E4)
+  4. ส่ง NETPIE ผ่าน MQTT over TLS พอร์ต 8883 (E5), เน็ตหลุด -> เก็บลง queue.jsonl แล้วส่งตามทีหลัง (E4)
   5. จด log ไว้ทำตัวเลขในรายงาน: logs/packets.csv, logs/grades.csv, logs/summary.txt
 """
 import csv

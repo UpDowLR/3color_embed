@@ -5,7 +5,7 @@ Node A หมุนเข็มชี้ถังที่ต้องใส่ 
 
 ```
 Node A (ESP32 #1: HX711+load cell, KY-032, SG90 360° เข็มชี้, ปุ่มหยุด) ──WiFi/MQTT──┐
-                                                                          ├──> Pi 5 gateway (mosquitto + webcam + TCS34725 + AI) ──MQTT/TLS 1884──> NETPIE (dashboard)
+                                                                          ├──> Pi 5 gateway (mosquitto + webcam + TCS34725 + AI) ──MQTT/TLS 8883──> NETPIE (dashboard)
 Node B (ESP32 #2: HC-SR04 x2 เหนือถัง) ──────────────────────WiFi/MQTT──┘                                                       └──HTTPS──> Discord webhook
 ```
 ทุกเครื่องต่อ hotspot เดียวกัน (2.4 GHz) · node ส่งข้อมูล → Pi ตอบ ACK → ไม่ได้ ACK ค้างใน queue ส่งใหม่ (E4)
@@ -69,7 +69,7 @@ feature: h, s, v, dark (กล้อง) + rg, bg, c (TCS34725) ไม่ใช�
 | E1 FreeRTOS 3 task + 2 queue | `node_a/node_a/src/main.cpp` senseTask / netTask / servoTask |
 | E2 Interrupt (KY-032 ISR → task notify) | `node_a/node_a/src/main.cpp` `onIR()` |
 | E4 ACK/retry + store-and-forward | node: queue/ring buffer รอ ACK · gateway: `queue.jsonl` ตอน NETPIE หลุด |
-| E5 MQTT over TLS + ไม่มี secret ใน repo | `gateway/gateway.py` class `Netpie` (`tls_set()`, port 1884) |
+| E5 MQTT over TLS + ไม่มี secret ใน repo | `gateway/gateway.py` class `Netpie` (`tls_set()`, port 8883) |
 | E8 driver เขียนเอง | HX711 bit-bang (`hxRead`), TCS34725 ระดับ register (`gateway/sensors.py`) |
 
 ## ตัวเลขสำหรับรายงาน

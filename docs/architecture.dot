@@ -22,6 +22,6 @@ digraph G {
   MQ -> B [label="fg/ack/B", style=dashed];
   MQ -> GW [dir=both];
   GW -> AI [dir=both, label="วัด/ทาย"];
-  GW -> NP [label="MQTT/TLS :1884"];
+  GW -> NP [label="MQTT/TLS :8883"];
   GW -> DC [label="HTTPS"];
 }

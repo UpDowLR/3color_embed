@@ -181,7 +181,7 @@ const s3 = [
   CODE('{"n":"A","seq":1532,"a":312.4,"b":0,"c":0,"p":1,"cal":1,"rtt":38,"try":0}'),
   P("ฟิลด์ a/b มีความหมายตาม node (Node A: a = กรัม, Node B: a/b = ระยะถัง 1/2 เป็น cm) เพื่อให้ทุก node ใช้ parser เดียวกัน"),
   H2("3.7 Cloud, dashboard และการแจ้งเตือน"),
-  P("gateway ส่งสถานะทุก 1 s และผลคัดทุกลูกไปที่ NETPIE shadow ผ่าน MQTT over TLS พอร์ต 1884 (ตรวจ certificate ด้วย CA ของระบบ, ยืนยันตัวตนด้วย Client ID / Token / Secret ที่อยู่ใน config.py ซึ่งไม่ถูก commit) ถ้าเชื่อมต่อไม่ได้ ข้อความถูกเขียนลง queue.jsonl และส่งตามเมื่อต่อได้ dashboard บน NETPIE แสดง [[เกรดล่าสุด ความมั่นใจ จำนวนแต่ละเกรด ระดับถัง สถานะ node และ PDR — ใส่ภาพ dashboard]]"),
+  P("gateway ส่งสถานะทุก 1 s และผลคัดทุกลูกไปที่ NETPIE shadow ผ่าน MQTT over TLS พอร์ต 8883 (ตรวจ certificate ด้วย CA ของระบบ, ยืนยันตัวตนด้วย Client ID / Token / Secret ที่อยู่ใน config.py ซึ่งไม่ถูก commit) ถ้าเชื่อมต่อไม่ได้ ข้อความถูกเขียนลง queue.jsonl และส่งตามเมื่อต่อได้ dashboard บน NETPIE แสดง [[เกรดล่าสุด ความมั่นใจ จำนวนแต่ละเกรด ระดับถัง สถานะ node และ PDR — ใส่ภาพ dashboard]]"),
   table([4000, 5026], [
     ["เหตุการณ์ที่แจ้ง Discord", "เงื่อนไข"],
     ["มะม่วงสุกพร้อมขาย / AI ไม่แน่ใจ", "ทุกครั้งที่ตัดสินได้เกรดสุก หรือได้ \"รอคนตรวจ\""],

@@ -7,7 +7,7 @@ NETPIE_CLIENT_ID = "ใส่ Client ID"
 NETPIE_TOKEN = "ใส่ Token"
 NETPIE_SECRET = "ใส่ Secret"
 NETPIE_HOST = "mqtt.netpie.io"
-NETPIE_TLS_PORT = 1884            # MQTT over TLS (E5)
+NETPIE_TLS_PORT = 8883            # MQTT over TLS (E5)
 
 DISCORD_WEBHOOK = "https://discord.com/api/webhooks/..."
 

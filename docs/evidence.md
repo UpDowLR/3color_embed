@@ -28,7 +28,7 @@
 | E1 RTOS | `node_a/node_a/src/main.cpp:225-229` | 3 task: `net` prio 3 core 0 (ต้องตอบ ACK/คำสั่งให้ทัน), `sense` prio 2 core 1, `servo` prio 2 core 1 · `qOut` (64) sense→net, `qServo` (4) net→servo, task notify จาก ISR |
 | E2 ISR | `main.cpp:50,87-88,230` | KY-032 CHANGE → `onIR()` ใน IRAM แค่ `vTaskNotifyGiveFromISR` → senseTask ตื่นทันที (deferred) ไม่ poll |
 | E4 Reliable | node: `main.cpp:167-183` (peek ไม่ลบจนได้ ACK, retry 3 ครั้ง × 300 ms), `node_b/src/main.cpp:15-17,65-70,85-98` (ring buffer 32) · gateway: ACK ทุกแพ็กเก็ต + ตัดซ้ำด้วย seq (`gateway/gateway.py:128-144,158-159`), NETPIE หลุด → `queue.jsonl` แล้ว `flush()` ตอนต่อได้ (94-114) | |
-| E5 Security | `gateway/gateway.py:64-71` (`tls_set()` ตรวจ cert, port 1884, token/secret), secret อยู่ใน `config.py`/`secrets.h` ที่ `.gitignore` (`.gitignore:3,8`) | ลิงก์ node–gateway ไม่เข้ารหัส (spec บอกเป็น optional) |
+| E5 Security | `gateway/gateway.py:64-71` (`tls_set()` ตรวจ cert, port 8883, token/secret), secret อยู่ใน `config.py`/`secrets.h` ที่ `.gitignore` (`.gitignore:3,8`) | ลิงก์ node–gateway ไม่เข้ารหัส (spec บอกเป็น optional) |
 | E8 Driver | HX711 bit-bang 24+1 clock, critical section กัน SCK ค้าง >60 µs (`main.cpp:54-76`) · TCS34725 เขียน register เอง ATIME/gain/enable (`gateway/sensors.py:20-40`) | |
 
 ไม่ได้ทำ: E3 (low power), E6 (OTA), E7 (on-device AI — โมเดลรันบน Pi)
