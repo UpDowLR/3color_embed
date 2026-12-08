@@ -6,3 +6,4 @@ gateway/logs/
 gateway/shots/
 *.pyc
 **/include/secrets.h
+*.zip

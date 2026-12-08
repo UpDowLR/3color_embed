@@ -1,0 +1,27 @@
+// render: dot -Tpng -Gdpi=200 docs/architecture.dot -o docs/architecture.png
+digraph G {
+  rankdir=LR; nodesep=0.35; ranksep=0.6;
+  node [shape=box, style="rounded,filled", fontname="Leelawadee UI", fontsize=11, color="#555555"];
+  edge [fontname="Leelawadee UI", fontsize=9, color="#555555"];
+
+  subgraph cluster_a { label="Node A — ESP32 #1 (แท่นชั่ง)"; fontname="Leelawadee UI"; style="rounded"; color="#4a7bd0";
+    A [label="HX711 + load cell (น้ำหนัก)\nKY-032 IR (มีผลไม้) → ISR\nSG90 360° เข็มชี้ถัง\nปุ่มหยุด + timeout 15 s\nFreeRTOS: sense / net / servo", fillcolor="#e3ecfa"]; }
+  subgraph cluster_b { label="Node B — ESP32 #2 (ถังรับ)"; fontname="Leelawadee UI"; style="rounded"; color="#4a7bd0";
+    B [label="HC-SR04 x2\n(ระดับถังกึ่งสุก / สุก)\nring buffer 32 ชุด", fillcolor="#e3ecfa"]; }
+  subgraph cluster_g { label="Gateway — Raspberry Pi 5"; fontname="Leelawadee UI"; style="rounded"; color="#3a9a5b";
+    MQ [label="mosquitto\n(LAN broker :1883)", fillcolor="#e2f4e8"];
+    GW [label="gateway.py\nACK + ตัดซ้ำ + PDR\nตัดสินเมื่อน้ำหนักนิ่ง\nqueue.jsonl (store-and-forward)", fillcolor="#e2f4e8"];
+    AI [label="Webcam + TCS34725\n→ Random Forest\n→ failsafe สี → รอตรวจ", fillcolor="#e2f4e8"];
+  }
+  NP [label="NETPIE\n(shadow + dashboard)", fillcolor="#fdf0dc", color="#d08a2a"];
+  DC [label="Discord webhook\n(แจ้งเตือน)", fillcolor="#fdf0dc", color="#d08a2a"];
+
+  A -> MQ [label="fg/node/A"];
+  B -> MQ [label="fg/node/B"];
+  MQ -> A [label="fg/ack/A, fg/cmd/A (S มุม)", style=dashed];
+  MQ -> B [label="fg/ack/B", style=dashed];
+  MQ -> GW [dir=both];
+  GW -> AI [dir=both, label="วัด/ทาย"];
+  GW -> NP [label="MQTT/TLS :1884"];
+  GW -> DC [label="HTTPS"];
+}
