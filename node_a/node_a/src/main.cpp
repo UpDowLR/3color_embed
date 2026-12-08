@@ -1,19 +1,18 @@
 // =====================================================================
 // Node A (แท่นชั่ง + เข็มชี้ถัง) - ESP32 #1   ส่งข้อมูลเข้า Pi ทาง WiFi/MQTT
-//   HX711 + load cell 1 kg  : DT -> GPIO16, SCK -> GPIO4    (driver เขียนเอง = E8)
+//   HX711 + load cell 1 kg  : DT -> GPIO25, SCK -> GPIO26   (driver เขียนเอง = E8)
 //   KY-032                  : OUT -> GPIO23                  (interrupt = E2)
-//   SG90 360° (continuous) เข็มชี้ถัง : สัญญาณ -> GPIO18, แดง -> VIN, น้ำตาล -> GND
-//     servo หมุนรอบตัวไม่รู้ตำแหน่งตัวเอง -> หมุนกลับไปชน "จุดชน" ที่ตำแหน่งพัก (170°) ก่อนทุกครั้ง
-//     แล้วหมุนออกไปตามเวลา = (170 - มุม) x ms ต่อองศา  (ความคลาดเคลื่อนไม่สะสม)
+//   SG90 360° ธงสุกพร้อมขาย : สัญญาณ -> GPIO18, แดง -> VIN, น้ำตาล -> GND
+//     สุก = หมุน 3 s, ไม่มั่นใจ = ส่ายซ้ายขวา, ดิบ/กึ่งสุก = นิ่ง
 //   KY-004 ปุ่มหยุด          : S -> GPIO19, + -> 3V3, - -> GND (M7)
 // FreeRTOS 3 task + 2 queue (E1):
 //   senseTask : อ่าน HX711 + KY-032 ทุก 1 s หรือทันทีที่ KY-032 เปลี่ยน -> qOut
 //   netTask   : ดูแล WiFi + MQTT, ส่งข้อมูลทีละชุดแล้วรอ ACK จาก Pi (topic fg/ack/A)
 //               ไม่ได้ ACK ส่งซ้ำ 3 ครั้ง ยังไม่ได้ = ค้างใน queue ส่งใหม่ทีหลัง (E4)
 //               รับคำสั่ง servo จาก Pi (fg/cmd/A) -> qServo + ปุ่มหยุด + timeout 15 s (M7)
-//   servoTask : รับมุมจาก qServo แล้วหมุนแบบจับเวลา หยุดทันทีถ้ากดปุ่มหยุด
+//   servoTask : รับเกรดจาก qServo แล้วหมุนธง หยุดทันทีถ้ากดปุ่มหยุด
 // Serial Monitor: t = ตั้งศูนย์, <กรัม> = calibrate (เช่น 250), r = ล้าง calibrate
-//   จูน servo: p140 = ลองชี้ 140°, h = กลับจุดพัก, k3.5 = ms ต่อองศา, u1500 = ค่าหยุด (us), d = กลับทิศ
+//   ทดสอบธง: p40 = สุก (หมุน), p170 = ไม่มั่นใจ (ส่าย), p90 = นิ่ง, h = หยุด, u1500 = ค่าหยุด (us), d = กลับทิศ
 // =====================================================================
 #include <Arduino.h>
 #include <Preferences.h>
@@ -22,7 +21,7 @@
 #include <ESP32Servo.h>
 #include "secrets.h"
 
-const int PIN_DT = 16, PIN_SCK = 4, PIN_IR = 23, PIN_SERVO = 18, PIN_STOP = 19;
+const int PIN_DT = 25, PIN_SCK = 26, PIN_IR = 23, PIN_SERVO = 18, PIN_STOP = 19;
 const int REST_DEG = 170;
 const int PARK = -1;                               // คำสั่งใน qServo: กลับจุดพัก
 const uint32_t PI_TIMEOUT_MS = 15000;
@@ -44,7 +43,7 @@ uint32_t lastPi = 0;
 uint16_t lastRtt = 0;
 volatile bool mqttUp = false;
 volatile bool servoOn = false, stopped = false;     // servoOn = เข็มไม่ได้อยู่ที่จุดพัก
-int stopUs = 1500, dirSign = 1; float msPerDeg = 3.0f;
+int stopUs = 1500, dirSign = 1;
 
 // ---------- KY-032 interrupt ----------
 void IRAM_ATTR onIR() { BaseType_t w = pdFALSE; vTaskNotifyGiveFromISR(hSense, &w); portYIELD_FROM_ISR(w); }
@@ -101,31 +100,31 @@ void senseTask(void *) {
   }
 }
 
-// ---------- task 3: servo 360° แบบจับเวลา ----------
-const int SPEED_US = 150;                            // ห่างจากค่าหยุดเท่านี้ = ความเร็วที่ใช้ (ช้า แม่นกว่า)
-void spin(int towardRest, uint32_t ms) {             // หมุนตามเวลา หยุดกลางทางถ้ากดปุ่มหยุด
+// ---------- task 3: ธงสุกพร้อมขาย (SG90 360°) ----------
+// Pi ส่ง "S <deg>" ตามเกรด: ดิบ 140, กึ่งสุก 90, สุก 40, ไม่มั่นใจ 170
+//   สุก      -> ธงหมุน RIPE_SPIN_MS (บอกว่าลูกนี้ขายได้เลย)
+//   ไม่มั่นใจ -> ธงส่ายซ้ายขวา 2 รอบ (ให้คนตรวจ)
+//   ดิบ / กึ่งสุก -> ธงนิ่ง
+const int SPEED_US = 200;                            // ห่างจากค่าหยุดเท่านี้ = ความเร็วหมุน
+const uint32_t RIPE_SPIN_MS = 3000;
+void spin(int dir, uint32_t ms) {                    // หมุนตามเวลา หยุดทันทีถ้ากดปุ่มหยุด
   if (!servo.attached()) servo.attach(PIN_SERVO, 500, 2400);
-  servo.writeMicroseconds(stopUs + (towardRest ? SPEED_US : -SPEED_US) * dirSign);
+  servo.writeMicroseconds(stopUs + dir * SPEED_US * dirSign);
   uint32_t t0 = millis();
-  while (millis() - t0 < ms) { if (stopped && !towardRest) break; vTaskDelay(pdMS_TO_TICKS(5)); }
+  while (millis() - t0 < ms && !stopped) vTaskDelay(pdMS_TO_TICKS(5));
   servo.writeMicroseconds(stopUs); vTaskDelay(pdMS_TO_TICKS(60));
-  servo.detach();                                    // ไม่มีสัญญาณ = หยุดนิ่ง ไม่ไหลช้าๆ
-}
-void goHome() {                                      // หมุนเข้าหาจุดชนนานพอให้ชนแน่ๆ
-  uint32_t ms = max(900.0f, 180 * msPerDeg * 1.3f);
-  spin(1, ms); servoOn = false;
+  servo.detach();                                    // ไม่มีสัญญาณ = หยุดนิ่ง
 }
 void servoTask(void *) {
-  goHome();
   for (;;) {
     int deg;
     if (xQueueReceive(qServo, &deg, portMAX_DELAY) != pdTRUE) continue;
-    if (deg == PARK || stopped) { if (servoOn || deg == PARK) goHome(); continue; }
-    deg = constrain(deg, 0, REST_DEG);
-    if (servoOn) goHome();                           // ตั้งศูนย์ใหม่ทุกครั้งก่อนชี้
-    if (REST_DEG - deg > 0) { spin(0, (REST_DEG - deg) * msPerDeg); servoOn = true; }
-    if (stopped) goHome();
-    Serial.printf("servo -> %d°\n", deg);
+    if (deg == PARK || stopped) { if (servo.attached()) { servo.writeMicroseconds(stopUs); servo.detach(); } servoOn = false; continue; }
+    servoOn = true;
+    if (deg <= 60)       { Serial.println("ธง: สุก -> หมุน"); spin(1, RIPE_SPIN_MS); }
+    else if (deg >= 160) { Serial.println("ธง: ไม่มั่นใจ -> ส่าย"); for (int i = 0; i < 2 && !stopped; i++) { spin(1, 250); spin(-1, 250); } }
+    else                 { Serial.printf("ธง: เกรด %d° -> นิ่ง\n", deg); }
+    servoOn = false;
   }
 }
 void moveServo(int deg) { if (!stopped) xQueueSend(qServo, &deg, 0); }
@@ -211,8 +210,8 @@ void setup() {
 
   ESP32PWM::allocateTimer(0);
   servo.setPeriodHertz(50);
-  stopUs = prefs.getInt("stopUs", 1500); msPerDeg = prefs.getFloat("msDeg", 3.0f); dirSign = prefs.getInt("dir", 1);
-  Serial.printf("servo 360: stop %d us, %.2f ms/deg, dir %d\n", stopUs, msPerDeg, dirSign);
+  stopUs = prefs.getInt("stopUs", 1500); dirSign = prefs.getInt("dir", 1);
+  Serial.printf("ธง SG90 360: stop %d us, dir %d\n", stopUs, dirSign);
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
@@ -238,7 +237,6 @@ void loop() {
     else if (s == "h") parkServo();
     else if (s == "d") { dirSign = -dirSign; prefs.putInt("dir", dirSign); Serial.printf(">> กลับทิศ servo (dir %d)\n", dirSign); }
     else if (s.startsWith("p")) { lastPi = millis(); moveServo(s.substring(1).toInt()); }
-    else if (s.startsWith("k")) { msPerDeg = s.substring(1).toFloat(); prefs.putFloat("msDeg", msPerDeg); Serial.printf(">> %.2f ms ต่อองศา\n", msPerDeg); }
     else if (s.startsWith("u")) { stopUs = s.substring(1).toInt(); prefs.putInt("stopUs", stopUs); Serial.printf(">> ค่าหยุด %d us\n", stopUs); }
     else if (s.toFloat() > 0) reqCal = s.toFloat();
   }
