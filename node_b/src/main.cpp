@@ -22,16 +22,44 @@ uint16_t lastRtt = 0;
 WiFiClient net;
 PubSubClient mqtt(net);
 
+const float MIN_CM = 2.0f;     // HC-SR04 วัดได้ต่ำสุด ~2 cm ต่ำกว่านี้ = สัญญาณรบกวน
+const float MAX_CM = 30.0f;    // กล่องสูง ~20 cm ไกลกว่านี้ = echo หลง
+const int SAMPLES = 5;         // วัดต่อรอบ
+const int SAMPLE_GAP_MS = 60;  // เว้นให้ echo รอบก่อนจางหาย (datasheet แนะนำ >= 60 ms)
+const int MIN_VALID = 3;       // ต้องเหลือค่าที่ใช้ได้อย่างน้อยเท่านี้ถึงจะเชื่อ
+const int MAX_MISS = 5;        // อ่านไม่ได้ติดกันครบ 5 รอบ (~10 s) -> ส่ง 0 ให้ gateway รู้ว่าเซนเซอร์หลุด
+
+// วัด 5 ครั้ง เก็บเฉพาะค่า 2–30 cm ถ้าเหลือ >= 3 ค่าคืน median ไม่งั้นคืน -1
 float readCm(int trig, int echo) {
-  float s = 0; int n = 0;
-  for (int i = 0; i < 3; i++) {
+  float v[SAMPLES]; int n = 0;
+  for (int i = 0; i < SAMPLES; i++) {
+    if (i) delay(SAMPLE_GAP_MS);
     digitalWrite(trig, LOW); delayMicroseconds(2);
     digitalWrite(trig, HIGH); delayMicroseconds(10); digitalWrite(trig, LOW);
     unsigned long us = pulseIn(echo, HIGH, 30000);
-    if (us) { s += us / 58.0f; n++; }
-    delay(15);
+    float cm = us / 58.0f;
+#ifdef SONAR_DEBUG                                     // build ด้วย -D SONAR_DEBUG เพื่อดูค่าดิบ
+    Serial.printf("  raw %d[%d] us=%lu cm=%.1f\n", trig, i, us, cm);
+#endif
+    if (us && cm >= MIN_CM && cm <= MAX_CM) {
+      int j = n++;                                     // insertion sort
+      while (j > 0 && v[j - 1] > cm) { v[j] = v[j - 1]; j--; }
+      v[j] = cm;
+    }
   }
-  return n ? s / n : 0;     // 0 = อ่านไม่ได้ (เช็คสาย)
+  if (n < MIN_VALID) return -1;
+  return (n % 2) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;   // n = 4 -> เฉลี่ย 2 ค่ากลาง
+}
+
+// ค่าที่ส่งจริง: อ่านได้ -> median ใหม่ · อ่านไม่ได้ -> ค่าที่ใช้ได้ล่าสุด · อ่านไม่ได้ติดกันครบ MAX_MISS รอบ -> 0
+struct Sonar { int trig, echo; float last; int miss; };
+Sonar sonar[2] = {{TRIG1, ECHO1, 0, 0}, {TRIG2, ECHO2, 0, 0}};
+
+float sendCm(Sonar &u) {
+  float cm = readCm(u.trig, u.echo);
+  if (cm > 0) { u.last = cm; u.miss = 0; return cm; }
+  u.miss++;
+  return u.miss >= MAX_MISS ? 0 : u.last;  // ยังไม่เคยอ่านได้เลย (last = 0) ก็ส่ง 0
 }
 
 void onMsg(char *topic, byte *payload, unsigned int len) {
@@ -64,10 +92,12 @@ void setup() {
 void loop() {
   if (millis() - tRead > 2000) {                    // วัดทุก 2 s แม้เน็ตหลุด
     tRead = millis();
-    Reading r = {++seq, readCm(TRIG1, ECHO1), readCm(TRIG2, ECHO2)};
+    float d1 = sendCm(sonar[0]), d2 = sendCm(sonar[1]);
+    Reading r = {++seq, d1, d2};
     buf[(head + count) % BUF] = r;
     if (count < BUF) count++; else head = (head + 1) % BUF;   // เต็ม -> ทิ้งอันเก่าสุด
-    Serial.printf("#%lu  ถัง1 %.1f cm  ถัง2 %.1f cm  buffer=%d  %s\n", (unsigned long)r.seq, r.d1, r.d2, count, mqtt.connected() ? "MQTT ok" : "MQTT --");
+    Serial.printf("#%lu  ถัง1 %.1f cm (miss %d)  ถัง2 %.1f cm (miss %d)  buffer=%d  %s\n", (unsigned long)r.seq,
+                  r.d1, sonar[0].miss, r.d2, sonar[1].miss, count, mqtt.connected() ? "MQTT ok" : "MQTT --");
   }
   if (WiFi.status() != WL_CONNECTED) {
     if (millis() - tTry > 15000) { tTry = millis(); Serial.printf("WiFi: กำลังต่อ \"%s\" (status %d)\n", WIFI_SSID, WiFi.status()); WiFi.disconnect(); wifiDiag(); WiFi.begin(WIFI_SSID, WIFI_PASS); }
