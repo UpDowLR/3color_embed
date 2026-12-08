@@ -1,0 +1,18 @@
+--- a/gateway/gateway.py	2026-12-08 17:25:58.900965300 +0700
++++ b/gateway/gateway.py	2026-12-08 17:25:58.962485100 +0700
+@@ -239,13 +239,13 @@
+         if n != "A":
+             return
+         g = d["a"]
+-        if d["p"] and g > config.MIN_GRAMS:
++        if g > config.MIN_GRAMS:                      # KY-032 bypass: ตัดเกรดด้วยน้ำหนักอย่างเดียว
+             if t_detect is None:
+                 t_detect = time.time()
+             weights.append(g)
+             if not graded and not stopped and len(weights) == 3 and max(weights) - min(weights) < 5:
+                 grade(g)
+-        elif not d["p"] and g < config.MIN_GRAMS:
++        elif g < config.MIN_GRAMS:                    # รีเซ็ตด้วยน้ำหนักอย่างเดียว (KY-032 bypass)
+             if graded:
+                 send(f"S {config.ANGLE['rest']}")
+             graded, t_detect = False, None

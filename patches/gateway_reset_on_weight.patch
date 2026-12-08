@@ -1,0 +1,13 @@
+diff --git a/gateway/gateway.py b/gateway/gateway.py
+index b652409..480d767 100644
+--- a/gateway/gateway.py
++++ b/gateway/gateway.py
+@@ -245,7 +245,7 @@ def main():
+             weights.append(g)
+             if not graded and not stopped and len(weights) == 3 and max(weights) - min(weights) < 5:
+                 grade(g)
+-        elif not d["p"] and g < config.MIN_GRAMS:
++        elif g < config.MIN_GRAMS:                    # รีเซ็ตด้วยน้ำหนักอย่างเดียว (KY-032 bypass)
+             if graded:
+                 send(f"S {config.ANGLE['rest']}")
+             graded, t_detect = False, None
